@@ -1,8 +1,8 @@
 # Engineering Base: Domains, YAML Templates & Subagent Prompt
 
-## 1. Vault Domain Layout (`C:\Users\Mitsuki\Documents\Engineering Base`)
+## 1. Vault Domain Layout (`<VAULT_ROOT>`)
 
-Every PDF stored under `raw\<domain>\...` stays immutable. Its translated Markdown note lives under the matching `01_`–`08_` directory:
+`<VAULT_ROOT>` resolves from `$env:ENGINEERING_BASE_VAULT` or `--vault-root` (defaulting to `C:\Users\Pedro\Documents\ObsidianEngineeringKB`). Every PDF stored under `raw\<domain>\...` stays immutable. Its translated Markdown note lives under the matching `01_`–`08_` directory:
 
 | Prefix | Domain Folder | Typical PDF Sources (`raw/...`) | Default Subfolders |
 | :--- | :--- | :--- | :--- |
@@ -19,66 +19,20 @@ Auto-generated 3-level hubs (`00_engineering-base.md`, `0X_<domain>.md`, `0X_<ca
 
 ---
 
-## 2. YAML Frontmatter Schemas (`00_system/templates/`)
+## 2. YAML Frontmatter Schemas (Single Source of Truth: `<VAULT_ROOT>\00_system\templates\`)
 
-Use `finalize_note.py finalize --type <type>` to write the matching frontmatter schema automatically.
+Do **not** duplicate full template bodies here—`<VAULT_ROOT>\00_system\templates\*.md` is the authoritative schema for every note type. Use `finalize_note.py finalize --type <type>` to write template-compliant frontmatter automatically:
 
-### `theory`
-```yaml
----
-type: theory
-domain: "mechanical"        # mechanical | electrical | control | embedded | cv-ml
-title: ""
-source_pdf: "raw/01_mechanical/theory/..."
-source_revision: ""
-source_pages: "1-56"
-status: ai-draft
-last_verified: ""
-tags: [mechanical, theory]
----
-```
+| `--type` | Authoritative Template | Key Type-Specific CLI Flags |
+| :--- | :--- | :--- |
+| `theory` | `00_system/templates/theory.md` | `--domain`, `--title` |
+| `electronic-component` | `00_system/templates/electronic-component.md` | `--category`, `--mpn`, `--manufacturer`, `--package`, `--source-url` |
+| `mechanical-part` | `00_system/templates/mechanical-part.md` | `--category`, `--mpn`, `--vendor-or-manufacturer`, `--standard`, `--material`, `--source-url` |
+| `manual` | `00_system/templates/manual.md` | `--domain`, `--title`, `--vendor-or-project`, `--source-url` |
+| `norm` | `00_system/templates/norm.md` | `--domain`, `--standard-code`, `--title` |
+| `paper` | `00_system/templates/paper-note.md` | `--title`, `--authors`, `--venue`, `--year`, `--doi` |
 
-### `electronic-component`
-```yaml
----
-type: electronic-component
-category: ""                # mcu | mosfet | gate-driver | regulator | rf-antenna | sensor | ic
-mpn: ""
-manufacturer: ""
-package: ""
-source_pdf: "raw/02_electrical-and-pcb/..."
-source_revision: ""
-source_pages: ""
-source_url: ""
-status: ai-draft
-last_verified: ""
-tags: [electrical, component]
----
-```
-
-### `mechanical-part`
-```yaml
----
-type: mechanical-part
-category: ""                # fastener | shaft | bearing | hub | coupling | motor | gearbox
-mpn: ""
-vendor_or_manufacturer: ""
-standard: ""
-material: ""
-source_pdf: "raw/01_mechanical/..."
-source_revision: ""
-source_pages: ""
-source_url: ""
-status: ai-draft
-last_verified: ""
-tags: [mechanical, cots]
----
-```
-
-### `manual` / `norm` / `paper`
-- `manual`: `type`, `domain`, `title`, `vendor_or_project`, `source_pdf`, `source_revision`, `source_pages`, `source_url`, `status`, `last_verified`, `tags`
-- `norm`: `type`, `domain`, `standard_code`, `title`, `source_pdf`, `source_revision`, `source_pages`, `status`, `last_verified`, `tags`
-- `paper`: `type`, `title`, `authors`, `venue`, `year`, `doi`, `source_pdf`, `source_revision`, `status`, `last_verified`, `tags`
+All types also accept `--source-pdf`, `--source-revision`, `--source-pages`, `--partial-reason`, `--status`, `--last-verified`, `--tags`, `--meta-json`, and repeatable `--extra key=value`.
 
 ---
 
@@ -105,7 +59,7 @@ Inputs to read (do NOT read CLAUDE.md or TRANSLATION_RULES.md; all rules are inl
 3. Visually verify every diagram, plot, curve, footprint, photo, 3D view, or schematic against pNNN.png (never turn visuals into ASCII art or Mermaid; ignore any decorative/background overlays). Write ALL of this chunk's crops into one JSON spec, <SECTION_WORK_DIR>\crop_specs\<CHUNK_ID>.json:
    [{"page": <N>, "box": "<x0,y0,x1,y1>", "out": "<SOURCE_SLUG>_p<NNN>_fig<id>.png"}, ...]
    (box is normalized 0..1 page fractions by default; add "unit": "pt" for PDF points as given in figure_boxes.json; optional "pad"). Then crop them all at 250 DPI in ONE call:
-   python "C:\Users\Mitsuki\.agents\skills\engineering-base-pdf-translator\scripts\crop_batch.py" "<RAW_PDF_PATH>" --spec "<SECTION_WORK_DIR>\crop_specs\<CHUNK_ID>.json" --assets-dir "<TARGET_ASSETS_DIR>" --sheet "<SECTION_WORK_DIR>\crop_sheets\<CHUNK_ID>.png"
+   python "<SKILL_DIR>\scripts\crop_batch.py" "<RAW_PDF_PATH>" --spec "<SECTION_WORK_DIR>\crop_specs\<CHUNK_ID>.json" --assets-dir "<TARGET_ASSETS_DIR>" --sheet "<SECTION_WORK_DIR>\crop_sheets\<CHUNK_ID>.png"
 4. Visually inspect EVERY crop by reading the contact sheet(s) it prints (<CHUNK_ID>.png, or <CHUNK_ID>_1.png, _2.png ... when there are more than 4 crops) via read_file — one Read per sheet, NOT one per crop. Each crop sits inside a red border drawn outside its edges: re-crop immediately if any axis, label, curve, or border touches that red line or adjacent text intrudes, by rerunning crop_batch.py with a spec holding only the fixed entries, then read the new sheet. Open an individual crop only if a detail is too small to judge on the sheet.
 5. Before finishing, read every contact sheet from your LAST re-crop round. Never report a crop as clean without having seen its final version.
 

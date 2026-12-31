@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -19,7 +20,9 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-DEFAULT_VAULT_ROOT = Path(r"C:\Users\Mitsuki\Documents\Engineering Base")
+DEFAULT_VAULT_ROOT = Path(
+    os.environ.get("ENGINEERING_BASE_VAULT", r"C:\Users\Pedro\Documents\ObsidianEngineeringKB")
+)
 
 # Exact frontmatter key orders aligned with 00_system/templates/*.md
 TEMPLATE_FIELDS: dict[str, list[str]] = {

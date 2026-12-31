@@ -3,8 +3,9 @@ name: engineering-base-pdf-translator
 description: >-
   High-fidelity workflow for translating engineering PDFs (datasheets, catalogs,
   textbooks, manuals, norms, papers, and webpage-to-PDF captures) into the
-  Obsidian vault at C:\Users\Mitsuki\Documents\Engineering Base. Use whenever the
-  user asks to translate, ingest, convert, or add PDFs into Engineering Base.
+  Engineering Base Obsidian vault (configured via ENGINEERING_BASE_VAULT or
+  --vault-root). Use whenever the user asks to translate, ingest, convert, or
+  add PDFs into Engineering Base.
 ---
 
 # Engineering Base PDF Translator
@@ -13,14 +14,15 @@ description: >-
 
 End-to-end protocol for converting engineering PDFs into verified, Obsidian-ready Markdown notes inside **Engineering Base** while enforcing zero hallucination, verbatim completeness, native MathJax, HTML/GFM tables, 250-DPI visual crops, and deterministic vault validation.
 
-### Fixed Vault Paths
+### Vault & Skill Paths (Portable)
 
-- **Vault Root:** `C:\Users\Mitsuki\Documents\Engineering Base`
-- **Immutable Raw PDFs:** `raw\<domain>\...` (NEVER edit, rename, or delete files inside `raw/`)
-- **Chunk Workspace:** `raw-work\<slug>\`
-- **Deterministic Tools (`00_system\det-tools\`):** `pdf_slicer.py`, `build_index.py`, `vault_check.py`
-- **Core Rules & Templates:** `CLAUDE.md`, `00_system\TRANSLATION_RULES.md`, `00_system\GRAPH_RULES.md`, `00_system\templates\`
-- **Templates & Domain Reference:** [templates_and_domains.md](./references/templates_and_domains.md)
+- **Vault Root (`<VAULT_ROOT>`):** Resolved from `$env:ENGINEERING_BASE_VAULT` (or `--vault-root`), defaulting to `C:\Users\Pedro\Documents\ObsidianEngineeringKB`.
+- **Skill Dir (`<SKILL_DIR>`):** The directory containing this `SKILL.md` (helper scripts live in `<SKILL_DIR>\scripts\`).
+- **Immutable Raw PDFs:** `<VAULT_ROOT>\raw\<domain>\...` (NEVER edit, rename, or delete files inside `raw/`)
+- **Chunk Workspace:** `<VAULT_ROOT>\raw-work\<slug>\`
+- **Deterministic Tools (`<VAULT_ROOT>\00_system\det-tools\`):** `pdf_slicer.py`, `build_index.py`, `vault_check.py`
+- **Core Rules & Templates (Single Source of Truth):** `CLAUDE.md`, `00_system\TRANSLATION_RULES.md`, `00_system\GRAPH_RULES.md`, `00_system\templates\`
+- **Domains & Subagent Prompt Reference:** [templates_and_domains.md](./references/templates_and_domains.md)
 
 ---
 
@@ -41,10 +43,10 @@ End-to-end protocol for converting engineering PDFs into verified, Obsidian-read
 Always slice with `--with-extract` and `--dpi 130` so text, tables, and figure bounding boxes are pre-extracted:
 
 ```powershell
-python "C:\Users\Mitsuki\Documents\Engineering Base\00_system\det-tools\pdf_slicer.py" slice `
-  "C:\Users\Mitsuki\Documents\Engineering Base\raw\<domain>\<path>\<file>.pdf" `
+python "<VAULT_ROOT>\00_system\det-tools\pdf_slicer.py" slice `
+  "<VAULT_ROOT>\raw\<domain>\<path>\<file>.pdf" `
   --all --chunk-size 4 --format png --dpi 130 --with-extract `
-  -o "C:\Users\Mitsuki\Documents\Engineering Base\raw-work\<slug>"
+  -o "<VAULT_ROOT>\raw-work\<slug>"
 ```
 
 Use `--pages <range>` instead of `--all` for partial manuals, and always read the generated `MANIFEST.md` to confirm exact chunk directory paths and output filenames (never guess truncated slug directory names).
@@ -57,7 +59,7 @@ Use `--pages <range>` instead of `--all` for partial manuals, and always read th
 - **250-DPI Batch Cropping & Contact-Sheet Inspection:** Crop every diagram, plot, footprint, photo, or cross-section of a chunk in **one** call with [crop_batch.py](./scripts/crop_batch.py). It runs `pdf_slicer.py crop` for each entry of a JSON spec (`[{"page": N, "box": "x0,y0,x1,y1", "out": "<source_slug>_p<NNN>_fig<id>.png"}, ...]`, optional `"unit": "pt"` / `"pad"`) into the target note's `assets\` directory, then writes labelled contact sheet(s) (≤ 1560 px, 4 crops each, red border drawn outside each crop so clipped edges show):
 
 ```powershell
-python "C:\Users\Mitsuki\.agents\skills\engineering-base-pdf-translator\scripts\crop_batch.py" `
+python "<SKILL_DIR>\scripts\crop_batch.py" `
   "<raw_pdf>" --spec "<section_work_dir>\crop_specs\<chunk_id>.json" `
   --assets-dir "<target_note_dir>\assets" `
   --sheet "<section_work_dir>\crop_sheets\<chunk_id>.png"
@@ -81,7 +83,7 @@ Visually verify **every** crop by reading the contact sheet(s) via `read_file` (
 - **Before merging:** run [normalize_chunks.py](./scripts/normalize_chunks.py) on `translated\` (fixes numbered heading levels, one-line `$$...$$`, and dead in-document links; use `--skip-headings` or `--base-level` for books whose headings do not follow section numbering), then `./scripts/finalize_note.py check-chunk`. Verify every erratum callout against the source PDF text or page image, and delete false ones.
 
 ```powershell
-python "C:\Users\Mitsuki\.agents\skills\engineering-base-pdf-translator\scripts\normalize_chunks.py" `
+python "<SKILL_DIR>\scripts\normalize_chunks.py" `
   "<section_work_dir>\translated" --check
 ```
 
@@ -92,9 +94,9 @@ Run it without `--check` to apply the fixes.
 Run [finalize_note.py](./scripts/finalize_note.py) `finalize` to deterministically merge chunks, inject template-compliant YAML frontmatter, append an entry to `00_system\log.md` (unless `--skip-log`), regenerate all 3-level `00_`–`08_` hubs (`build_index.py`), and pass `vault_check.py --strict`:
 
 ```powershell
-python "C:\Users\Mitsuki\.agents\skills\engineering-base-pdf-translator\scripts\finalize_note.py" finalize `
-  --section-dir "C:\Users\Mitsuki\Documents\Engineering Base\raw-work\<slug>\<section_dir>" `
-  --output "C:\Users\Mitsuki\Documents\Engineering Base\<domain>\<subpath>\<note>.md" `
+python "<SKILL_DIR>\scripts\finalize_note.py" finalize `
+  --section-dir "<VAULT_ROOT>\raw-work\<slug>\<section_dir>" `
+  --output "<VAULT_ROOT>\<domain>\<subpath>\<note>.md" `
   --type theory `
   --domain mechanical `
   --title "Title" `
@@ -109,7 +111,7 @@ Confirm exit code `0` with zero errors, zero warnings, and zero unresolved marke
 Then add **Semantic Graph Cross-Links** per `00_system\GRAPH_RULES.md`:
 - Append a delimited footer block (`<!-- CROSS-LINKS:START -->` / `---` / `**Related:** ...` / `<!-- CROSS-LINKS:END -->`) to each new curated note using **standard Markdown relative `.md` links** (never `[[wikilinks]]`).
 - Follow the **2–6 link budget** (max ~8 for cross-domain pivot chapters), the **design-question test**, the **no-competitor-links** rule, and the **`> 5` anti-saturation rule** (theory chapters link to the category hub `0X_<category>.md` instead of individual MPNs whenever a category has `> 5` notes; audit existing theory chapters when a category crosses `> 5`).
-- Re-run `python "C:\Users\Mitsuki\Documents\Engineering Base\00_system\det-tools\vault_check.py" --strict` to verify zero broken links and check the updated `Cross-link coverage` count.
+- Re-run `python "<VAULT_ROOT>\00_system\det-tools\vault_check.py" --strict` to verify zero broken links and check the updated `Cross-link coverage` count.
 
 ### 5. Report
 
@@ -119,16 +121,16 @@ Return clickable `file://` links to the merged Markdown note, the `assets\` dire
 
 ## Utility Script Reference (`scripts/finalize_note.py`)
 
-All commands write clean terminal summaries (plus optional `--report <path.json>`). Use `--vault-root` to override `C:\Users\Mitsuki\Documents\Engineering Base`.
+All commands write clean terminal summaries (plus optional `--report <path.json>`). Set `$env:ENGINEERING_BASE_VAULT` or pass `--vault-root` to target any vault location (defaults to `C:\Users\Pedro\Documents\ObsidianEngineeringKB`).
 
 ### `check-chunk`
 
 Validates translated chunks before merging (no frontmatter, no `\(`/`\[`, balanced `$$` with no internal blank lines, no blank lines inside `<table>`, no `<!-- Page N -->` inside math/tables, expected page coverage, and all `assets/...` links present on disk):
 
 ```powershell
-python "C:\Users\Mitsuki\.agents\skills\engineering-base-pdf-translator\scripts\finalize_note.py" check-chunk `
-  --chunks "C:\Users\Mitsuki\Documents\Engineering Base\raw-work\<slug>\<section_dir>\translated" `
-  --assets-dir "C:\Users\Mitsuki\Documents\Engineering Base\<domain>\<subpath>\assets" `
+python "<SKILL_DIR>\scripts\finalize_note.py" check-chunk `
+  --chunks "<VAULT_ROOT>\raw-work\<slug>\<section_dir>\translated" `
+  --assets-dir "<VAULT_ROOT>\<domain>\<subpath>\assets" `
   --expect-pages "1-56"
 ```
 

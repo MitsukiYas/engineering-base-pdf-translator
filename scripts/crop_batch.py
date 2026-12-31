@@ -26,13 +26,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-PDF_SLICER = Path(r"C:\Users\Mitsuki\Documents\Engineering Base\00_system\det-tools\pdf_slicer.py")
+DEFAULT_VAULT_ROOT = Path(
+    os.environ.get("ENGINEERING_BASE_VAULT", r"C:\Users\Pedro\Documents\ObsidianEngineeringKB")
+)
 
 SHEET_MAX_W = 1560   # stays under the ~1568 px long edge vision models keep at full detail
 SHEET_MAX_H = 1560
@@ -42,7 +45,7 @@ BORDER = 2           # drawn OUTSIDE each crop so clipped edges stay visible
 TILE_MAX_W = (SHEET_MAX_W - 3 * GAP) // 2 - 2 * BORDER  # two columns per sheet
 
 
-def run_crops(pdf: Path, entries: list[dict], assets_dir: Path, dpi: int) -> list[Path]:
+def run_crops(pdf: Path, entries: list[dict], assets_dir: Path, dpi: int, pdf_slicer: Path) -> list[Path]:
     outputs: list[Path] = []
     failures = 0
     for i, e in enumerate(entries, 1):
@@ -54,7 +57,7 @@ def run_crops(pdf: Path, entries: list[dict], assets_dir: Path, dpi: int) -> lis
             continue
         out_path = Path(out) if Path(out).is_absolute() else assets_dir / out
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        cmd = [sys.executable, str(PDF_SLICER), "crop", str(pdf), "--page", str(page),
+        cmd = [sys.executable, str(pdf_slicer), "crop", str(pdf), "--page", str(page),
                "--box", box, "--dpi", str(dpi), "-o", str(out_path)]
         if "unit" in e:
             cmd += ["--unit", str(e["unit"])]
@@ -131,18 +134,27 @@ def main() -> int:
     ap.add_argument("--assets-dir", required=True, help="Target note's assets/ directory.")
     ap.add_argument("--sheet", required=True, help="Contact sheet PNG path (keep it outside assets/).")
     ap.add_argument("--dpi", type=int, default=250)
+    ap.add_argument(
+        "--vault-root",
+        default=str(DEFAULT_VAULT_ROOT),
+        help="Path to Engineering Base root (overrides ENGINEERING_BASE_VAULT env var).",
+    )
     args = ap.parse_args()
 
     pdf = Path(args.pdf)
     if not pdf.is_file():
         print(f"ERROR: PDF not found: {pdf}", file=sys.stderr)
         return 1
+    pdf_slicer = Path(args.vault_root) / "00_system" / "det-tools" / "pdf_slicer.py"
+    if not pdf_slicer.is_file():
+        print(f"ERROR: pdf_slicer.py not found: {pdf_slicer}", file=sys.stderr)
+        return 1
     entries = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     if not isinstance(entries, list) or not entries:
         print("ERROR: spec must be a non-empty JSON list.", file=sys.stderr)
         return 1
 
-    crops = run_crops(pdf, entries, Path(args.assets_dir), args.dpi)
+    crops = run_crops(pdf, entries, Path(args.assets_dir), args.dpi, pdf_slicer)
     if not crops:
         return 1
     for s in build_sheets(crops, Path(args.sheet)):
