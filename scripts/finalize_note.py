@@ -492,6 +492,11 @@ def cmd_finalize(args: argparse.Namespace) -> int:
         output_md.write_text(updated_text, encoding="utf-8", newline="\n")
         print(f"Applied '{args.type}' YAML frontmatter -> {output_md}")
 
+        if not args.skip_index:
+            run_step([sys.executable, str(indexer), "--vault", str(vault_root)], vault_root)
+        if not args.skip_check:
+            run_step([sys.executable, str(checker), "--vault", str(vault_root), "--strict"], vault_root)
+
         if not args.skip_log:
             try:
                 rel_note = output_md.resolve().relative_to(vault_root.resolve()).as_posix()
@@ -507,8 +512,8 @@ def cmd_finalize(args: argparse.Namespace) -> int:
             log_path = append_audit_log(vault_root, "ingest", log_title, details)
             print(f"Appended audit log entry -> {log_path}")
 
-        if not args.skip_index:
-            run_step([sys.executable, str(indexer)], vault_root)
+        qmd_updated = False
+        qmd_embedded = False
         if not args.skip_qmd:
             qmd_fallback = Path.home() / ".bun" / "bin" / "qmd.exe"
             qmd_exe = shutil.which("qmd") or (str(qmd_fallback) if qmd_fallback.is_file() else None)
@@ -518,8 +523,27 @@ def cmd_finalize(args: argparse.Namespace) -> int:
                     print(proc.stdout.strip())
                 if proc.returncode != 0:
                     print(f"WARNING: 'qmd update' exited {proc.returncode}: {proc.stderr.strip()}", file=sys.stderr)
-        if not args.skip_check:
-            run_step([sys.executable, str(checker), "--strict"], vault_root)
+                else:
+                    qmd_updated = True
+                    if args.qmd_embed:
+                        emb = subprocess.run(
+                            [qmd_exe, "embed", "-c", args.qmd_collection, "--timeout", "0"],
+                            cwd=str(vault_root),
+                            text=True,
+                            capture_output=True,
+                        )
+                        if emb.stdout.strip():
+                            print(emb.stdout.strip())
+                        if emb.returncode != 0:
+                            print(f"WARNING: 'qmd embed' exited {emb.returncode}: {emb.stderr.strip()}", file=sys.stderr)
+                        else:
+                            qmd_embedded = True
+                    else:
+                        print(
+                            f"NOTE: 'qmd update' refreshed BM25 keyword search only. "
+                            f"Run 'qmd embed -c {args.qmd_collection} --timeout 0' (or pass --qmd-embed) "
+                            f"so new/edited notes appear in vector search."
+                        )
 
         if args.report:
             report_path = Path(args.report)
@@ -533,6 +557,8 @@ def cmd_finalize(args: argparse.Namespace) -> int:
                         "source_pages": metadata.get("source_pages", ""),
                         "index_rebuilt": not args.skip_index,
                         "vault_check_strict": not args.skip_check,
+                        "qmd_updated": qmd_updated,
+                        "qmd_embedded": qmd_embedded,
                     },
                     indent=2,
                 ),
@@ -593,6 +619,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_fin.add_argument("--extra", action="append", help="Extra key=value frontmatter field (repeatable).")
     p_fin.add_argument("--skip-index", action="store_true", help="Skip running build_index.py.")
     p_fin.add_argument("--skip-qmd", action="store_true", help="Skip running 'qmd update' after indexing.")
+    p_fin.add_argument(
+        "--qmd-embed",
+        action="store_true",
+        help="Also run 'qmd embed -c <collection> --timeout 0' after 'qmd update' to refresh vector search.",
+    )
+    p_fin.add_argument(
+        "--qmd-collection",
+        default="engineering-base",
+        help="QMD collection name used with --qmd-embed (default: engineering-base).",
+    )
     p_fin.add_argument("--skip-check", action="store_true", help="Skip running vault_check.py --strict.")
     p_fin.add_argument("--skip-log", action="store_true", help="Skip appending to 00_system/log.md.")
     p_fin.add_argument("--log-note", help="Optional note to include in the 00_system/log.md entry.")
