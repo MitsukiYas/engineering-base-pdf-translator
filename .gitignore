@@ -3,3 +3,6 @@ __pycache__/
 *$py.class
 .DS_Store
 Thumbs.db
+
+# Local default vault path (written by init_vault.py --set-default)
+.vault-root

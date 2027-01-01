@@ -16,12 +16,13 @@ End-to-end protocol for converting engineering PDFs into verified, Obsidian-read
 
 ### Vault & Skill Paths (Portable)
 
-- **Vault Root (`<VAULT_ROOT>`):** Resolved from `$env:ENGINEERING_BASE_VAULT` (or `--vault-root`), defaulting to `C:\Users\Pedro\Documents\ObsidianEngineeringKB`.
+- **Vault Root (`<VAULT_ROOT>`):** First match of `--vault-root`, `$env:ENGINEERING_BASE_VAULT`, the local default in `<SKILL_DIR>\.vault-root`, or the current folder / nearest parent holding `00_engineering-base.md`. If there is no vault yet, ask the user where to create it and run `python "<SKILL_DIR>\scripts\init_vault.py" "<VAULT_ROOT>" --set-default`.
 - **Skill Dir (`<SKILL_DIR>`):** The directory containing this `SKILL.md` (helper scripts live in `<SKILL_DIR>\scripts\`).
 - **Immutable Raw PDFs:** `<VAULT_ROOT>\raw\<domain>\...` (NEVER edit, rename, or delete files inside `raw/`)
 - **Chunk Workspace:** `<VAULT_ROOT>\raw-work\<slug>\`
 - **Deterministic Tools (`<VAULT_ROOT>\00_system\det-tools\`):** `pdf_slicer.py`, `build_index.py`, `vault_check.py`
-- **Core Rules & Templates (Single Source of Truth):** `CLAUDE.md`, `00_system\TRANSLATION_RULES.md`, `00_system\GRAPH_RULES.md`, `00_system\templates\`
+  - The skill bundles a copy of these tools, the rules, and the templates in `<SKILL_DIR>\vault-template\00_system\`. `init_vault.py` copies them into a new vault; the helper scripts use the vault's copy when present and the bundled one otherwise. When running a bundled tool directly, always pass `--vault "<VAULT_ROOT>"` to `build_index.py` and `vault_check.py`.
+- **Core Rules & Templates (Single Source of Truth):** the vault's `CLAUDE.md` (if present), `00_system\TRANSLATION_RULES.md`, `00_system\GRAPH_RULES.md`, `00_system\templates\`
 - **Domains & Subagent Prompt Reference:** [templates_and_domains.md](./references/templates_and_domains.md)
 
 ---
@@ -121,7 +122,7 @@ Return clickable `file://` links to the merged Markdown note, the `assets\` dire
 
 ## Utility Script Reference (`scripts/finalize_note.py`)
 
-All commands write clean terminal summaries (plus optional `--report <path.json>`). Set `$env:ENGINEERING_BASE_VAULT` or pass `--vault-root` to target any vault location (defaults to `C:\Users\Pedro\Documents\ObsidianEngineeringKB`).
+All commands write clean terminal summaries (plus optional `--report <path.json>`). Set `$env:ENGINEERING_BASE_VAULT` or pass `--vault-root` to target any vault location (full lookup order in `scripts\vault_paths.py`).
 
 ### `check-chunk`
 

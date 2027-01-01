@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -20,9 +19,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-DEFAULT_VAULT_ROOT = Path(
-    os.environ.get("ENGINEERING_BASE_VAULT", r"C:\Users\Pedro\Documents\ObsidianEngineeringKB")
-)
+from vault_paths import NO_VAULT_MSG, find_tool, resolve_vault_root
 
 # Exact frontmatter key orders aligned with 00_system/templates/*.md
 TEMPLATE_FIELDS: dict[str, list[str]] = {
@@ -394,7 +391,10 @@ def append_audit_log(vault_root: Path, action: str, title: str, details: list[st
 
 def cmd_log(args: argparse.Namespace) -> int:
     """Execute the standalone append-only audit log subcommand."""
-    vault_root = Path(args.vault_root)
+    vault_root = resolve_vault_root(args.vault_root)
+    if vault_root is None:
+        print(NO_VAULT_MSG, file=sys.stderr)
+        return 1
     if not vault_root.exists():
         print(f"ERROR: vault root not found: {vault_root}", file=sys.stderr)
         return 1
@@ -417,13 +417,15 @@ def run_step(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
 
 def cmd_finalize(args: argparse.Namespace) -> int:
     """Execute the finalize subcommand."""
-    vault_root = Path(args.vault_root)
+    vault_root = resolve_vault_root(args.vault_root)
+    if vault_root is None:
+        print(NO_VAULT_MSG, file=sys.stderr)
+        return 1
     section_dir = Path(args.section_dir)
     output_md = Path(args.output)
-    det_tools = vault_root / "00_system" / "det-tools"
-    slicer = det_tools / "pdf_slicer.py"
-    indexer = det_tools / "build_index.py"
-    checker = det_tools / "vault_check.py"
+    slicer = find_tool("pdf_slicer.py", vault_root)
+    indexer = find_tool("build_index.py", vault_root)
+    checker = find_tool("vault_check.py", vault_root)
 
     for required in [vault_root, section_dir, slicer]:
         if not required.exists():
@@ -595,7 +597,7 @@ def build_parser() -> argparse.ArgumentParser:
         "finalize",
         help="Merge translated chunks, apply YAML frontmatter, rebuild 00_-08_ hubs, and run vault_check.py --strict.",
     )
-    p_fin.add_argument("--vault-root", default=str(DEFAULT_VAULT_ROOT), help="Path to Engineering Base root.")
+    p_fin.add_argument("--vault-root", help="Path to Engineering Base root (default: see vault_paths.py).")
     p_fin.add_argument("--section-dir", required=True, help="Section dir under raw-work/ containing translated/.")
     p_fin.add_argument("--output", required=True, help="Target Markdown note path under 01_-08_.")
     p_fin.add_argument("--type", required=True, choices=sorted(TEMPLATE_FIELDS.keys()), help="Vault template type.")
@@ -643,7 +645,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_fin.set_defaults(func=cmd_finalize)
 
     p_log = sub.add_parser("log", help="Append an entry to 00_system/log.md without modifying history.")
-    p_log.add_argument("--vault-root", default=str(DEFAULT_VAULT_ROOT), help="Path to Engineering Base root.")
+    p_log.add_argument("--vault-root", help="Path to Engineering Base root (default: see vault_paths.py).")
     p_log.add_argument(
         "--action",
         required=True,

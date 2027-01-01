@@ -26,16 +26,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-DEFAULT_VAULT_ROOT = Path(
-    os.environ.get("ENGINEERING_BASE_VAULT", r"C:\Users\Pedro\Documents\ObsidianEngineeringKB")
-)
+from vault_paths import find_tool, resolve_vault_root
 
 SHEET_MAX_W = 1560   # stays under the ~1568 px long edge vision models keep at full detail
 SHEET_MAX_H = 1560
@@ -136,8 +133,7 @@ def main() -> int:
     ap.add_argument("--dpi", type=int, default=250)
     ap.add_argument(
         "--vault-root",
-        default=str(DEFAULT_VAULT_ROOT),
-        help="Path to Engineering Base root (overrides ENGINEERING_BASE_VAULT env var).",
+        help="Path to Engineering Base root (default: see vault_paths.py; optional for cropping).",
     )
     args = ap.parse_args()
 
@@ -145,7 +141,7 @@ def main() -> int:
     if not pdf.is_file():
         print(f"ERROR: PDF not found: {pdf}", file=sys.stderr)
         return 1
-    pdf_slicer = Path(args.vault_root) / "00_system" / "det-tools" / "pdf_slicer.py"
+    pdf_slicer = find_tool("pdf_slicer.py", resolve_vault_root(args.vault_root))
     if not pdf_slicer.is_file():
         print(f"ERROR: pdf_slicer.py not found: {pdf_slicer}", file=sys.stderr)
         return 1

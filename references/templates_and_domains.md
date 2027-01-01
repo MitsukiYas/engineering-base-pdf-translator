@@ -2,7 +2,7 @@
 
 ## 1. Vault Domain Layout (`<VAULT_ROOT>`)
 
-`<VAULT_ROOT>` resolves from `$env:ENGINEERING_BASE_VAULT` or `--vault-root` (defaulting to `C:\Users\Pedro\Documents\ObsidianEngineeringKB`). Every PDF stored under `raw\<domain>\...` stays immutable. Its translated Markdown note lives under the matching `01_`–`08_` directory:
+`<VAULT_ROOT>` resolves from `--vault-root`, `$env:ENGINEERING_BASE_VAULT`, the skill's local `.vault-root`, or the current folder. Every PDF stored under `raw\<domain>\...` stays immutable. Its translated Markdown note lives under the matching `01_`–`08_` directory:
 
 | Prefix | Domain Folder | Typical PDF Sources (`raw/...`) | Default Subfolders |
 | :--- | :--- | :--- | :--- |
