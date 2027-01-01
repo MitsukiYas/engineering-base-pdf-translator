@@ -495,7 +495,14 @@ def cmd_finalize(args: argparse.Namespace) -> int:
         if not args.skip_index:
             run_step([sys.executable, str(indexer), "--vault", str(vault_root)], vault_root)
         if not args.skip_check:
-            run_step([sys.executable, str(checker), "--vault", str(vault_root), "--strict"], vault_root)
+            # Require only this note's source PDF: other notes' PDFs may live on another machine.
+            run_step(
+                [
+                    sys.executable, str(checker), "--vault", str(vault_root), "--strict",
+                    "--raw-required-for", str(output_md.resolve()),
+                ],
+                vault_root,
+            )
 
         if not args.skip_log:
             try:
